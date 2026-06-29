@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S.E.G. Warehouse Scanner — Prototype</title>
+<style>
+  :root{
+    --red:#a1172a;--red-d:#85101f;--ink:#1c2230;--muted:#6b7280;--line:#e7e9ee;
+    --bg:#f4f5f7;--panel:#ffffff;--panel2:#f8f9fb;--chip:#f1f2f5;
+    --good:#138a52;--warn:#b87410;--bad:#c4302b;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:#e9eb0f0;background:#e9ebef;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .device{max-width:430px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);box-shadow:0 0 40px rgba(0,0,0,.08)}
+  header{padding:12px 14px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+  .brandrow{display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:36px;height:36px;border-radius:7px;background:var(--red);position:relative;flex:0 0 auto}
+  .logo:before,.logo:after{content:"";position:absolute;background:#fff;border-radius:1px}
+  .logo:before{width:16px;height:5px;left:10px;top:15.5px}
+  .logo:after{width:5px;height:16px;left:15.5px;top:10px}
+  .brand b{font-size:15px;letter-spacing:.02em}
+  .brand span{display:block;font-size:10.5px;color:var(--muted)}
+  .net{font-size:11.5px;font-weight:700;border-radius:20px;padding:5px 11px;cursor:pointer;border:1px solid var(--line);user-select:none}
+  .net.on{background:rgba(19,138,82,.1);color:var(--good);border-color:rgba(19,138,82,.3)}
+  .net.off{background:rgba(196,48,43,.1);color:var(--bad);border-color:rgba(196,48,43,.35)}
+  .tabs{display:flex;gap:6px;margin-top:11px;overflow-x:auto}
+  .tab{flex:0 0 auto;font-size:12px;padding:7px 12px;border-radius:8px;background:var(--chip);color:var(--muted);border:1px solid var(--line);cursor:pointer;white-space:nowrap}
+  .tab.active{background:var(--red);color:#fff;border-color:var(--red)}
+  main{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:6px}
+  select,input{width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:16px;padding:13px 12px;outline:none}
+  input:focus,select:focus{border-color:var(--red)}
+  .scanwrap{position:relative}
+  .scanwrap .dot{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 rgba(161,23,42,.5);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(161,23,42,.45)}70%{box-shadow:0 0 0 9px rgba(161,23,42,0)}100%{box-shadow:0 0 0 0 rgba(161,23,42,0)}}
+  .hint{font-size:11px;color:var(--muted);margin-top:7px}
+  .simrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+  .sim{flex:1;min-width:88px;font-size:11px;padding:9px 6px;border-radius:9px;background:var(--chip);border:1px solid var(--line);color:var(--ink);cursor:pointer;text-align:center}
+  .sim.bad{border-color:rgba(196,48,43,.4);color:var(--bad)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;max-width:400px;width:92%;padding:12px 14px;border-radius:11px;font-size:13.5px;font-weight:600;text-align:center;z-index:20;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .toast.ok{background:#0f6b3e;color:#eafff3}
+  .toast.warn{background:#8a5510;color:#fff3df}
+  .toast.err{background:var(--red);color:#ffe6e7}
+  .lines{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+  .line{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .line .meta b{font-size:13.5px}
+  .line .meta span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+  .qty{font-size:15px;font-weight:800;min-width:64px;text-align:right;color:var(--muted)}
+  .qty.full{color:var(--good)}
+  .qty.over{color:var(--warn)}
+  .big{width:100%;padding:15px;border:none;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;color:#fff;background:var(--red)}
+  .big:active{background:var(--red-d)}
+  .big:disabled{opacity:.4;cursor:not-allowed}
+  .queuebar{display:flex;align-items:center;justify-content:space-between;background:#fff4e3;border:1px solid #f1d6a6;border-radius:11px;padding:10px 12px;font-size:12.5px;color:#8a5510}
+  .queuebar button{background:var(--warn);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-weight:800;font-size:12px;cursor:pointer}
+  .log{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:1.55;color:#334;background:#0f1320;border:1px solid var(--line);border-radius:11px;padding:11px;max-height:190px;overflow:auto;white-space:pre-wrap;color:#cdd7ee}
+  .log .m{color:#7fe3b0}.log .g{color:#86b7ff}.log .r{color:#ff9c9d}.log .d{color:#7a89ad}
+  .stub{text-align:center;color:var(--muted);font-size:13px;padding:26px 10px}
+  .foot{font-size:10.5px;color:var(--muted);text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<div class="device">
+  <header>
+    <div class="brandrow">
+      <div class="brand">
+        <div class="logo"></div>
+        <div><b>S.E.G. Warehouse Scanner</b><span>ERPNext / Frappe &middot; prototype</span></div>
+      </div>
+      <div id="net" class="net on" onclick="toggleNet()">● Online</div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-mode="receipt" onclick="setMode('receipt')">Wareneingang</div>
+      <div class="tab" data-mode="pick" onclick="setMode('pick')">Kommissionierung</div>
+      <div class="tab" data-mode="count" onclick="setMode('count')">Inventur</div>
+      <div class="tab" data-mode="transfer" onclick="setMode('transfer')">Umlagerung</div>
+    </div>
+  </header>
+  <main id="main"></main>
+  <div class="foot">Prototype &middot; mock Frappe REST layer &middot; hardware-trigger keyboard-wedge input supported &middot; by CrewNexa</div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const ITEM_BARCODES = {
+  "7610001234567": { item_code:"PINSEL-50",  item_name:"Pinsel 50mm Flach" },
+  "7610009876543": { item_code:"ROLLE-25",   item_name:"Farbrolle 25cm" },
+  "7610005554443": { item_code:"FARBE-W10",  item_name:"Wandfarbe Weiss 10L" },
+  "7610002221110": { item_code:"DUP-X",      item_name:"Abdeckband 50mm", duplicate:true },
+};
+const PURCHASE_ORDERS = { "PO-2026-0042": { supplier:"Farben Müller AG", lines:[
+  {item_code:"PINSEL-50", item_name:"Pinsel 50mm Flach", expected:20},
+  {item_code:"ROLLE-25",  item_name:"Farbrolle 25cm",     expected:15},
+  {item_code:"FARBE-W10", item_name:"Wandfarbe Weiss 10L",expected:10},
+]}};
+const PICK_LISTS = { "PICK-2026-0098": { customer:"Gipser Keller GmbH", lines:[
+  {item_code:"PINSEL-50", item_name:"Pinsel 50mm Flach", expected:6},
+  {item_code:"FARBE-W10", item_name:"Wandfarbe Weiss 10L",expected:4},
+]}};
+
+let online=true, mode="receipt", queue=[], ctx=null;
+const $=s=>document.querySelector(s);
+function toast(m,k="ok"){const t=$("#toast");t.className="toast show "+k;t.textContent=m;clearTimeout(t._t);t._t=setTimeout(()=>t.className="toast",1800);}
+function beep(){try{const c=new(window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=900;g.gain.value=.05;o.start();setTimeout(()=>{o.stop();c.close();},85);}catch(e){}}
+function logLine(h){const l=$("#log");if(!l)return;l.innerHTML+=h+"\n";l.scrollTop=l.scrollHeight;}
+function rest(method,path,note){const cls=method==="GET"?"g":"m";logLine(`<span class="${cls}">${method}</span> <span class="d">${path}</span>${note?`  <span class="d">// ${note}</span>`:""}`);}
+function toggleNet(){online=!online;const n=$("#net");n.className="net "+(online?"on":"off");n.textContent=online?"● Online":"● Offline";if(online&&queue.length)toast("Wieder online — "+queue.length+" in Queue","warn");render();}
+function setMode(m){mode=m;ctx=null;document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.mode===m));render();}
+function loadDoc(){
+  if(mode==="receipt"){const id=$("#docsel").value,po=PURCHASE_ORDERS[id];rest("GET",`/api/resource/Purchase Order/${id}`,"Soll-Positionen laden");ctx={type:"receipt",id,party:po.supplier,lines:po.lines.map(l=>({...l,scanned:0}))};}
+  else if(mode==="pick"){const id=$("#docsel").value,pl=PICK_LISTS[id];rest("GET",`/api/resource/Pick List/${id}`,"Positionen laden");ctx={type:"pick",id,party:pl.customer,lines:pl.lines.map(l=>({...l,scanned:0}))};}
+  render();setTimeout(()=>{const s=$("#scan");if(s)s.focus();},50);
+}
+function onScanKey(e){if(e.key==="Enter"){const v=e.target.value.trim();e.target.value="";if(v)handleScan(v);}}
+function handleScan(code){
+  rest("GET",`/api/resource/Item Barcode?filters=[["barcode","=","${code}"]]`,"Barcode auflösen");
+  const hit=ITEM_BARCODES[code];
+  if(!hit){beep();toast("Unbekannter Barcode: "+code,"err");logLine(`<span class="r">! unbekannter Barcode ${code} — markiert</span>`);return;}
+  if(hit.duplicate){beep();toast("Doppelter Barcode — prüfen","warn");logLine(`<span class="r">! doppelter Barcode ${code} → mehrere Artikel — markiert</span>`);return;}
+  const line=ctx.lines.find(l=>l.item_code===hit.item_code);
+  if(!line){beep();toast(hit.item_name+" nicht auf diesem Beleg","warn");return;}
+  line.scanned++;beep();toast((ctx.type==="pick"?"Kommissioniert: ":"Erfasst: ")+hit.item_name+" ("+line.scanned+")","ok");renderLines();
+}
+function postDoc(){
+  const doctype=ctx.type==="receipt"?"Purchase Receipt":"Delivery Note";
+  if(!online){queue.push({doctype,id:ctx.id});logLine(`<span class="r">⤓ offline in Queue</span> <span class="d">${doctype} (${ctx.id})</span>`);toast("Offline — "+doctype+" in Queue","warn");ctx=null;render();return;}
+  rest("POST",`/api/resource/${doctype}`,`${ctx.id} buchen`);logLine(`<span class="m">✓ ${doctype} erstellt & gebucht</span> <span class="d">Lagerbestand aktualisiert</span>`);toast(doctype+" in ERPNext gebucht","ok");ctx=null;render();
+}
+function syncQueue(){if(!online){toast("Noch offline","err");return;}let n=queue.length;queue.forEach(q=>{rest("POST",`/api/resource/${q.doctype}`,"aus Offline-Queue");logLine(`<span class="m">✓ ${q.doctype} synchronisiert</span>`);});queue=[];toast(n+" Transaktion(en) synchronisiert","ok");render();}
+function render(){
+  const m=$("#main");
+  if(mode==="count"||mode==="transfer"){m.innerHTML=`<div class="card"><div class="stub"><b>${mode==="count"?"Inventur (Stock Reconciliation)":"Umlagerung (Stock Entry)"}</b><br><br>Gleiche Scan-Engine, abgebildet auf <b>${mode==="count"?"Stock Reconciliation":"Stock Entry (Material Transfer)"}</b>.<br>Geplant für Phase 2 nach Wareneingang & Kommissionierung.</div></div>`;return;}
+  const isR=mode==="receipt",docs=isR?PURCHASE_ORDERS:PICK_LISTS;
+  const opts=Object.keys(docs).map(k=>`<option value="${k}">${k} — ${isR?docs[k].supplier:docs[k].customer}</option>`).join("");
+  let html=`<div class="card"><label>${isR?"Bestellung (Purchase Order)":"Pick List"}</label><select id="docsel">${opts}</select><button class="big" style="margin-top:11px" onclick="loadDoc()">${ctx?"Neu laden":"Öffnen"}</button></div>`;
+  if(ctx){
+    html+=`<div class="card"><label>Scannen &middot; ${ctx.id} &middot; ${ctx.party}</label>
+      <div class="scanwrap"><input id="scan" inputmode="none" autocomplete="off" placeholder="Trigger scannen oder tippen + Enter" onkeydown="onScanKey(event)"><span class="dot"></span></div>
+      <div class="hint">Hardware-Laser sendet den Barcode als Tastenfolge mit Enter — das Feld bleibt fokussiert für scan-confirm-next. Simulatoren:</div>
+      <div class="simrow">
+        <div class="sim" onclick="handleScan('7610001234567')">Pinsel 50mm</div>
+        <div class="sim" onclick="handleScan('7610009876543')">Farbrolle 25cm</div>
+        <div class="sim" onclick="handleScan('7610005554443')">Wandfarbe 10L</div>
+        <div class="sim bad" onclick="handleScan('7610002221110')">Duplikat</div>
+        <div class="sim bad" onclick="handleScan('0000000000000')">Unbekannt</div>
+      </div></div>
+      <div class="card"><label>${isR?"Erfasst vs. Soll":"Kommissioniert vs. Bestellt"}</label><div class="lines" id="lines"></div>
+      <button class="big" id="postbtn" style="margin-top:12px" onclick="postDoc()">${isR?"Wareneingang buchen (Purchase Receipt)":"Lieferschein bestätigen (Delivery Note)"}</button></div>`;
+  }
+  if(queue.length)html+=`<div class="queuebar"><span>⤓ ${queue.length} Transaktion(en) offline in Queue</span><button onclick="syncQueue()">Jetzt sync</button></div>`;
+  html+=`<div class="card"><label>Frappe REST Aktivität</label><div class="log" id="log"><span class="d">// jeder Scan & Buchung mappt auf einen ERPNext DocType</span></div></div>`;
+  m.innerHTML=html;if(ctx)renderLines();
+}
+function renderLines(){const c=$("#lines");if(!c)return;c.innerHTML=ctx.lines.map(l=>{const cls=l.scanned===0?"":(l.scanned>l.expected?"over":(l.scanned>=l.expected?"full":""));return `<div class="line"><div class="meta"><b>${l.item_name}</b><span>${l.item_code}</span></div><div class="qty ${cls}">${l.scanned} / ${l.expected}</div></div>`;}).join("");const total=ctx.lines.reduce((s,l)=>s+l.scanned,0);const pb=$("#postbtn");if(pb)pb.disabled=total===0;}
+render();
+</script>
+</body>
+</html>
